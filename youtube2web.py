@@ -87,7 +87,7 @@ async def download_video_api(link: str = Form(...), filename: str = Form(...)):
         if downloaded_file:
             return JSONResponse({"success": True, "filename": os.path.basename(downloaded_file)})
         else:
-            return JSONResponse({"success": False, "message": "Download failed."})
+            return JSONResponse({"success": False, "message": "Download failed. Check the server log for yt-dlp details."}, status_code=500)
     except Exception as e:
         return JSONResponse({"success": False, "message": str(e)})
 

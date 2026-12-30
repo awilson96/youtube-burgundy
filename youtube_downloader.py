@@ -2,9 +2,23 @@ import yt_dlp
 import os
 import subprocess
 import json
+import shutil
 
 class YoutubeSegmentDownloader:
     SEGMENT_DURATION = 30 * 60  # 30 minutes in seconds
+
+    @staticmethod
+    def _configure_js_runtime():
+        """Prefer Deno from PATH, with a project-local Windows install fallback."""
+        deno_path = shutil.which("deno")
+        if not deno_path and os.name == "nt":
+            local_deno = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "deno", "deno.exe")
+            if os.path.isfile(local_deno):
+                deno_path = local_deno
+
+        if deno_path:
+            return {"js_runtimes": {"deno": {"path": deno_path}}}
+        return {}
 
     def __init__(self, config_path="config.json"):
         """Initialize the downloader."""
@@ -32,12 +46,17 @@ class YoutubeSegmentDownloader:
             os.makedirs(output_dir)
 
         ydl_opts = {
-            'format': '18',  # format 18 = 360p H.264 + AAC MP4 (guaranteed iOS-friendly)
+            # Prefer a single-file MP4 when available, then fall back to separate
+            # MP4 video/audio streams (merged by ffmpeg), then any best format.
+            # Fixed format IDs are not stable across YouTube player/client changes.
+            'format': '18/b[ext=mp4]/bv*[ext=mp4]+ba[ext=m4a]/b/bv*+ba',
             'outtmpl': output_path,
             'noplaylist': True,
             'quiet': False,
-            'merge_output_format': 'mp4'
+            'merge_output_format': 'mp4',
+            'windowsfilenames': True,
         }
+        ydl_opts.update(self._configure_js_runtime())
 
         try:
             print(f"Downloading test video to: {output_path}")
@@ -47,7 +66,7 @@ class YoutubeSegmentDownloader:
             return output_path
         except Exception as e:
             print(f"Download failed: {e}")
-            return None
+            raise RuntimeError(str(e)) from e
 
     def download_video(self, video_url, segment_filename):
         """Download a mobile-friendly test video: H.264 + AAC in MP4."""
