@@ -258,8 +258,8 @@
     <!-- Duration display -->
     <div class="duration" id="video-duration">Duration: Loading...</div>
 
-    <video id="player" controls playsinline webkit-playsinline autoplay>
-        <source id="player-source" src="http://10.0.0.1:8080/video/{{ filename | urlencode }}" type="video/mp4">
+    <video id="player" controls playsinline="playsinline" webkit-playsinline="true" autoplay preload="metadata">
+        <source id="player-source" src="/video/{{ filename | urlencode }}" type="video/mp4">
         Your browser does not support HTML5 video.
     </video>
 
@@ -319,7 +319,7 @@ const setStartButton = document.getElementById('set-start-button');
 const setEndButton = document.getElementById('set-end-button');
 const createClipButton = document.getElementById('create-clip-button');
 
-let currentFile = "{{ filename }}";
+let currentFile = {{ filename | tojson }};
 let autoplayOnLoad = false;
 
 dropdown.onchange = () => {
@@ -365,8 +365,16 @@ let queueIndex = 0;
 const urlParams = new URLSearchParams(window.location.search);
 const queueParam = urlParams.get('queue');
 autoplayOnLoad = urlParams.get('autoplay') === '1';
-if (queueParam) {
-    try { videoQueue = JSON.parse(decodeURIComponent(queueParam)); } 
+if (queueParam === '1') {
+    try {
+        const savedQueue = JSON.parse(sessionStorage.getItem("youtubeBurgundyPlaybackQueue") || "[]");
+        if (Array.isArray(savedQueue)) videoQueue = savedQueue;
+    } catch (e) {
+        console.error("Invalid saved queue", e);
+    }
+} else if (queueParam) {
+    // Accept legacy links that encoded the entire queue in the URL.
+    try { videoQueue = JSON.parse(queueParam); }
     catch(e) { console.error("Invalid queue", e); }
 }
 
@@ -376,9 +384,9 @@ if (videoQueue.length > 0) {
 }
 
 function buildVideoUrl(filename, shouldAutoplay) {
-    let url = `/video/${encodeURIComponent(filename)}`;
+    let url = `/watch/${encodeURIComponent(filename)}`;
     if (videoQueue.length > 0) {
-        url += `?queue=${encodeURIComponent(JSON.stringify(videoQueue))}`;
+        url += "?queue=1";
         if (shouldAutoplay) {
             url += "&autoplay=1";
         }
@@ -432,7 +440,7 @@ async function loadVideo(filename, shouldAutoplay, pushHistory = true) {
         renderPlaylistLinks(data.file_playlists || []);
 
         player.pause();
-        playerSource.src = `http://10.0.0.1:8080/video/${encodeURIComponent(currentFile)}`;
+        playerSource.src = `/video/${encodeURIComponent(currentFile)}`;
         player.load();
 
         if (pushHistory) {
@@ -475,7 +483,7 @@ function tryAutoplay() {
     autoplayOnLoad = false;
     const playPromise = player.play();
     if (playPromise && typeof playPromise.catch === 'function') {
-        playPromise.catch(() => {});
+        playPromise.catch(() => showToast("Playback was blocked. Tap Play to start the queue."));
     }
 }
 

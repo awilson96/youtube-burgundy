@@ -146,17 +146,27 @@ const fileContainer = document.getElementById('playlist-files');
 // ----- Queue state -----
 let videoQueue = [];
 let queueIndex = 0;
+const queueStorageKey = "youtubeBurgundyPlaybackQueue";
+
+function startPlaybackQueue(queue, startIndex = 0) {
+    if (!Array.isArray(queue) || queue.length === 0) return;
+    const safeIndex = Math.max(0, Math.min(startIndex, queue.length - 1));
+    sessionStorage.setItem(queueStorageKey, JSON.stringify(queue));
+    window.location.href = `/watch/${encodeURIComponent(queue[safeIndex])}?queue=1&autoplay=1`;
+}
+
+function shuffleQueue(queue) {
+    const shuffled = queue.slice();
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+}
 
 // ----- Play next video in queue -----
 function playNextInQueue() {
-    if (queueIndex >= videoQueue.length) {
-        videoQueue = [];
-        queueIndex = 0;
-        return;
-    }
-    const nextVideo = videoQueue[queueIndex];
-    queueIndex++;
-    window.location.href = `/video/${encodeURIComponent(nextVideo)}?queue=${encodeURIComponent(JSON.stringify(videoQueue))}&autoplay=1`;
+    startPlaybackQueue(videoQueue, queueIndex);
 }
 
 // ----- Load playlist table -----
@@ -191,7 +201,7 @@ function loadPlaylist(playlist) {
 
                 const tr = document.createElement("tr");
                 tr.onclick = () => {
-                    window.location.href = `/video/${encodeURIComponent(file)}?queue=${encodeURIComponent(JSON.stringify(playlistSongs))}&autoplay=1`;
+                    startPlaybackQueue(playlistSongs, playlistSongs.indexOf(file));
                 };
 
                 const tdSong = document.createElement("td"); tdSong.textContent=song;
@@ -240,7 +250,7 @@ document.getElementById('shuffle-btn').onclick = () => {
         .then(r => r.json())
         .then(data => {
             if (!data.songs || data.songs.length===0) return;
-            videoQueue = data.songs.slice().sort(()=>Math.random()-0.5); queueIndex=0;
+            videoQueue = shuffleQueue(data.songs); queueIndex=0;
             playNextInQueue();
         });
 };

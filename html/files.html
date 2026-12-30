@@ -176,7 +176,7 @@
             <tbody>
                 {% for file in files %}
                     {% set name_artist = file[:-4].split(' - ') %}
-                    <tr data-filename="{{ file }}" onclick="window.location='/video/{{ file }}'">
+                    <tr data-filename="{{ file }}" onclick="openMediaFromRow(event, this)">
                         <td>{{ name_artist[0] }}</td>
                         <td>{{ name_artist[1] }}</td>
                         <td>
@@ -203,6 +203,22 @@
 <script>
 const toast = document.getElementById('toast');
 const playAllDropdown = document.getElementById('play-all-dropdown');
+const queueStorageKey = "youtubeBurgundyPlaybackQueue";
+
+function startPlaybackQueue(queue, startIndex = 0) {
+    if (!Array.isArray(queue) || queue.length === 0) return;
+    const safeIndex = Math.max(0, Math.min(startIndex, queue.length - 1));
+    sessionStorage.setItem(queueStorageKey, JSON.stringify(queue));
+    window.location.href = `/watch/${encodeURIComponent(queue[safeIndex])}?queue=1&autoplay=1`;
+}
+
+function openMediaFromRow(clickEvent, row) {
+    if (clickEvent.target.closest("button")) return;
+    const queue = Array.from(document.querySelectorAll("tr[data-filename]"))
+        .filter(item => item.style.display !== "none")
+        .map(item => item.dataset.filename);
+    startPlaybackQueue(queue, queue.indexOf(row.dataset.filename));
+}
 
 function showToast(message) {
     toast.textContent = message;
@@ -267,8 +283,7 @@ playAllDropdown.addEventListener('change', () => {
             return;
         }
 
-        const firstVideo = data.songs[0];
-        window.location.href = `/video/${encodeURIComponent(firstVideo)}?queue=${encodeURIComponent(JSON.stringify(data.songs))}&autoplay=1`;
+        startPlaybackQueue(data.songs);
     })
     .catch(err => {
         console.error(err);

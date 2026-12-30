@@ -187,7 +187,7 @@ def get_media_queue(mode: str = "in_order"):
     return JSONResponse({"success": True, "songs": files})
 
 
-@app.get("/video/{filename}", response_class=HTMLResponse)
+@app.get("/watch/{filename}", response_class=HTMLResponse)
 def video_page(request: Request, filename: str):
 
     # All playlist names
